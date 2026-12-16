@@ -111,6 +111,7 @@ export default function GlobalNav() {
         <NavItem href="/programs" active={!!pathname?.includes('/programs')}>Programs</NavItem>
         <NavItem href="/team" active={!!pathname?.includes('/team')}>Team</NavItem>
         <NavItem href="/membership" active={!!pathname?.startsWith('/membership')}>Membership</NavItem>
+        <NavItem href="/directory" active={!!pathname?.startsWith('/directory')}>Directory</NavItem>
       </>
     );
   };

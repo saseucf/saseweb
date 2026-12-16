@@ -8,8 +8,13 @@ export const PRESET_EVENT_TYPES = [
     { label: "Info Session", color: "#D0D0CE" }, // Stone Gray
 ];
 
+export function normalizeEventType(eventType: string): string {
+    const normalized = eventType.trim();
+    return /^Workshop(?:\s*-.*)?$/i.test(normalized) ? "Workshop" : normalized;
+}
+
 export function getEventTypeColor(eventType: string): string {
-    const normalized = eventType.trim().toLowerCase();
+    const normalized = normalizeEventType(eventType).toLowerCase();
     const preset = PRESET_EVENT_TYPES.find(p => p.label.toLowerCase() === normalized);
     
     if (preset) {

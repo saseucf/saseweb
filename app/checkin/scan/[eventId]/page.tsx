@@ -8,10 +8,11 @@ import { toast } from "sonner";
 import React from "react";
 import GuestCheckinForm from "@/components/checkin/guest-checkin-form";
 
+type CheckinEvent = { id: string; title: string; points: number; status: string | null };
+
 export default function MemberSelfCheckIn({ params }: { params: Promise<{ eventId: string }> }) {
   const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [event, setEvent] = useState<any>(null);
+  const [event, setEvent] = useState<CheckinEvent | null>(null);
   const [status, setStatus] = useState<{success: boolean; msg: string} | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -21,32 +22,41 @@ export default function MemberSelfCheckIn({ params }: { params: Promise<{ eventI
 
   useEffect(() => {
     const init = async () => {
-      // Check auth
-      const { data: { user } } = await supabase.auth.getUser();
-      setUserId(user?.id ?? null);
+      try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        setUserId(user?.id ?? null);
 
-      // Fetch event
-      const { data: eventData, error } = await supabase
-        .from('events')
-        .select('*')
-        .eq('id', eventId)
-        .single();
+        const { data: eventData, error } = await supabase
+          .from('events')
+          .select('id, title, points, status')
+          .eq('id', eventId)
+          .single();
 
-      if (error || !eventData) {
-        setStatus({ success: false, msg: "Event not found." });
-      } else {
-        setEvent(eventData);
+        if (error) {
+          if (error.code === 'PGRST116') {
+            setStatus({ success: false, msg: "Event not found." });
+          } else {
+            throw error;
+          }
+        } else if (eventData) {
+          setEvent(eventData);
+        } else {
+          setStatus({ success: false, msg: "Event not found." });
+        }
+      } catch (error) {
+        console.error("Unable to load event check-in:", error);
+        setStatus({ success: false, msg: "Unable to load this event. Please refresh and try again." });
+      } finally {
+        setLoading(false);
       }
-      
-      setLoading(false);
     };
 
     init();
-  }, [eventId, router]);
+  }, [eventId]);
 
   const handleCheckIn = async () => {
-    if (!userId || !event) return;
-    if (checkingIn) return;
+    if (!userId || !event || checkingIn) return;
     
     setCheckingIn(true);
     setStatus(null);
@@ -65,16 +75,17 @@ export default function MemberSelfCheckIn({ params }: { params: Promise<{ eventI
           setStatus({ success: true, msg: "You are already checked in!" });
           toast.success("You are already checked in!");
         } else {
-          setStatus({ success: false, msg: "Failed to check in. Please try again." });
-          toast.error("Failed to check in. Please try again.");
+          throw error;
         }
       } else {
         setStatus({ success: true, msg: "Successfully checked in to " + event.title + "!" });
         toast.success("Successfully checked in to " + event.title + "!");
       }
-    
     } catch (error) {
-      setStatus({ success: false, msg: error instanceof Error ? error.message : "Unable to connect. Please try again." });
+      console.error("Member event check-in failed:", error);
+      const message = error instanceof Error ? error.message : "Unable to connect. Please try again.";
+      setStatus({ success: false, msg: message });
+      toast.error(message);
     } finally {
       setCheckingIn(false);
     }

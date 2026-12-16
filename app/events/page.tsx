@@ -27,10 +27,12 @@ const albums = [
 
 export default async function EventsPage() {
     const supabase = createPublicSupabase();
+    const now = new Date().toISOString();
     const { data, error } = await supabase
         .from("events")
         .select("*, forms(slug, is_open)")
         .eq("status", "published")
+        .gte("end_time", now)
         .order("start_time", { ascending: true });
 
     if (error) console.error("Could not load events:", error);
@@ -65,7 +67,9 @@ export default async function EventsPage() {
                         <a href="/events" className={styles.primaryLink}>Try again</a>
                         <Link href="/contact" className={styles.textLink}>Contact SASE <ArrowUpRight size={18} aria-hidden="true" /></Link>
                     </div>
-                ) : <EventsClient events={(data ?? []) as PublicEvent[]} initialNow={new Date().toISOString()} />}
+                ) : <EventsClient events={((data ?? []).filter(event =>
+                    !/^testing(?:\s|$)/i.test(event.title.trim())
+                )) as PublicEvent[]} initialNow={new Date().toISOString()} />}
             </section>
 
             <section id="event-photos" className={styles.memories} data-event-motion="position" aria-labelledby="photos-heading">
