@@ -1,6 +1,6 @@
 import { createPublicSupabase } from "@/lib/supabase-public";
 import { notFound } from "next/navigation";
-import { getEventTypeColor } from "@/lib/event-type-colors";
+import { getEventTypeColor, normalizeEventType } from "@/lib/event-type-colors";
 import Link from "next/link";
 import { ArrowLeft, Calendar, MapPin, Users, Award, User } from "lucide-react";
 
@@ -40,15 +40,17 @@ function generateIcsDataUrl(event: { start_time: string; end_time: string; title
 export default async function EventDetailsPage({ params }: { params: Promise<{ id: string }> }) {
     const supabase = createPublicSupabase();
     const resolvedParams = await params;
+    const now = new Date().toISOString();
 
     const { data: event, error } = await supabase
         .from("events")
         .select("*")
         .eq("id", resolvedParams.id)
         .eq("status", "published")
+        .gte("end_time", now)
         .single();
 
-    if (error || !event) {
+    if (error || !event || /^testing(?:\s|$)/i.test(event.title.trim())) {
         notFound();
     }
 
@@ -79,7 +81,7 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                         {/* Decorative gradient overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
                         <div className="absolute bottom-6 left-6 sm:bottom-8 sm:left-8 bg-background px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm" style={{ color: eventColor }}>
-                            {event.event_type}
+                            {normalizeEventType(event.event_type)}
                         </div>
                     </div>
 

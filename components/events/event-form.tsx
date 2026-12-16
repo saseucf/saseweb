@@ -54,17 +54,14 @@ export default function EventForm({
     }
 
     // Event type logic
-    const WORKSHOP_SUBCATEGORIES = ["Pre-Health", "Pro-Dev", "Tech"];
     const initialType = existingEvent?.event_type ?? "";
-    const isWorkshopSub = initialType.startsWith("Workshop - ");
-    const isPreset = initialType === "" ? false : PRESET_EVENT_TYPES.some(p => p.label === initialType);
+    const isWorkshopSub = /^Workshop\s*-/.test(initialType);
+    const normalizedInitialType = isWorkshopSub ? "Workshop" : initialType;
+    const isPreset = normalizedInitialType === "" ? false : PRESET_EVENT_TYPES.some(p => p.label === normalizedInitialType);
     const [eventTypeSelection, setEventTypeSelection] = useState(
-        initialType === "" ? PRESET_EVENT_TYPES[0].label : (isWorkshopSub ? "Workshop" : (isPreset ? initialType : "custom"))
+        normalizedInitialType === "" ? PRESET_EVENT_TYPES[0].label : (isPreset ? normalizedInitialType : "custom")
     );
-    const [workshopSubcategory, setWorkshopSubcategory] = useState(
-        isWorkshopSub ? initialType.replace("Workshop - ", "") : ""
-    );
-    const [customEventType, setCustomEventType] = useState(isPreset || isWorkshopSub ? "" : initialType);
+    const [customEventType, setCustomEventType] = useState(isPreset || isWorkshopSub ? "" : normalizedInitialType);
     const initialDuration = durationMinutes(existingEvent?.start_time, existingEvent?.end_time);
     const [startValue, setStartValue] = useState(toDateTimeLocal(existingEvent?.start_time));
     const [duration, setDuration] = useState(EVENT_DURATIONS.includes(initialDuration) ? String(initialDuration) : Number.isSafeInteger(initialDuration) && initialDuration <= 10080 ? "custom" : "manual");
@@ -105,14 +102,7 @@ export default function EventForm({
         }
 
         let eventType = eventTypeSelection;
-        if (eventType === "Workshop") {
-            if (!workshopSubcategory) {
-                setErrorMessage("Please select a workshop subcategory.");
-                setIsSubmitting(false);
-                return;
-            }
-            eventType = `Workshop - ${workshopSubcategory}`;
-        } else if (eventType === "custom") {
+        if (eventType === "custom") {
             eventType = customEventType.trim();
         }
 
@@ -292,27 +282,12 @@ export default function EventForm({
                             style={{ 
                                 backgroundColor: getEventTypeColor(
                                     eventTypeSelection === 'custom' ? customEventType
-                                    : eventTypeSelection === 'Workshop' && workshopSubcategory ? `Workshop - ${workshopSubcategory}`
                                     : eventTypeSelection
                                 ) 
                             }} 
                         />
                     </div>
                     
-                    {eventTypeSelection === "Workshop" && (
-                        <select
-                            value={workshopSubcategory}
-                            onChange={(e) => setWorkshopSubcategory(e.target.value)}
-                            required
-                            className="border rounded-md p-2 bg-muted text-foreground focus:border-[#89abe3] focus:outline-none focus:ring-2 focus:ring-[#dbe5fa] w-full"
-                        >
-                            <option value="" disabled>Select a subcategory...</option>
-                            {WORKSHOP_SUBCATEGORIES.map(sub => (
-                                <option key={sub} value={sub}>{sub}</option>
-                            ))}
-                        </select>
-                    )}
-
                     {eventTypeSelection === "custom" && (
                         <input
                             type="text"
