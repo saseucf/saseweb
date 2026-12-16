@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import MemberProfileForm from "@/components/membership/member-profile-form";
 import ChangePasswordForm from "@/components/change-password-form";
+import MemberDirectorySettings from "@/components/member-directory/member-directory-settings";
 import { createServerSupabase } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -47,22 +48,33 @@ export default async function MembershipProfilePage() {
           </div>
         </section>
       ) : (
-        <section className="mx-auto mt-12 max-w-2xl border border-border bg-card p-5 sm:p-8" aria-labelledby="member-profile-form-heading">
-          <h2 id="member-profile-form-heading" className="text-xl font-black tracking-tight">
-            Member information
-          </h2>
-          <MemberProfileForm
-            profile={{
-              email: profile.email || user.email || "",
-              firstName: profile.first_name || "",
-              lastName: profile.last_name || "",
+        <>
+          <section className="mx-auto mt-12 max-w-2xl border border-border bg-card p-5 sm:p-8" aria-labelledby="member-profile-form-heading">
+            <h2 id="member-profile-form-heading" className="text-xl font-black tracking-tight">
+              Member information
+            </h2>
+            <MemberProfileForm
+              profile={{
+                email: profile.email || user.email || "",
+                firstName: profile.first_name || "",
+                lastName: profile.last_name || "",
+                major: profile.major || "",
+                phoneNumber: profile.phone_number || "",
+                school: profile.school || "",
+                graduationYear: profile.year || "",
+              }}
+            />
+          </section>
+          <MemberDirectorySettings
+            userId={user.id}
+            initialProfile={{
+              displayName: [profile.first_name, profile.last_name].filter(Boolean).join(" "),
               major: profile.major || "",
-              phoneNumber: profile.phone_number || "",
               school: profile.school || "",
               graduationYear: profile.year || "",
             }}
           />
-        </section>
+        </>
       )}
 
       {hasPasswordAuth && !error && profile && (

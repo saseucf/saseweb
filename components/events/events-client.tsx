@@ -8,6 +8,7 @@ import { getAcademicFields } from "@/app/actions/academic-fields";
 import { useEventMotion } from "./use-event-motion";
 import { eventDateKey, eventDescription, eventOccursOn, eventStatus, eventTimingLabel, formatCalendarDate, formatEventDate, formatEventRange, googleCalendarUrl, icsDataUrl, type PublicEvent } from "./event-display";
 import styles from "@/app/events/events.module.css";
+import { normalizeEventType } from "@/lib/event-type-colors";
 
 export default function EventsClient({ events, initialNow }: { events: PublicEvent[]; initialNow: string }) {
     const [period, setPeriod] = useState<"upcoming" | "past">("upcoming");
@@ -35,10 +36,10 @@ export default function EventsClient({ events, initialNow }: { events: PublicEve
         getAcademicFields().then(setAcademicFields);
     }, []);
 
-    const uniqueTypes = useMemo(() => [...new Set(events.map(e => e.event_type))].sort(), [events]);
+    const uniqueTypes = useMemo(() => [...new Set(events.map(e => normalizeEventType(e.event_type)).filter(Boolean))].sort(), [events]);
     const matchingEvents = useMemo(() => events.filter(event => {
         const inPeriod = (eventStatus(event, now) === "past") === (period === "past");
-        return inPeriod && (!selectedType || event.event_type === selectedType)
+        return inPeriod && (!selectedType || normalizeEventType(event.event_type) === selectedType)
             && (!selectedField || event.academic_field_id === selectedField)
             && event.title.toLowerCase().includes(searchQuery.trim().toLowerCase());
     }).sort((a, b) => period === "past"
@@ -146,7 +147,7 @@ function EventRow({ event, now, animateLayout }: { event: PublicEvent; now: stri
             </div>
             <div className={styles.eventContent} data-event-motion="position">
                 <div className={styles.eventTags}>
-                    <span>{event.event_type}</span>
+                    <span>{normalizeEventType(event.event_type)}</span>
                     {timingLabel ? <span className={styles.live}>{timingLabel}</span> : null}
                 </div>
                 <h4 id={`event-${event.id}`}>{event.title}</h4>
