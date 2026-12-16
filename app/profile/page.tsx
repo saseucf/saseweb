@@ -25,6 +25,8 @@ export default async function ProfilePage() {
     const { data: rawAttendances } = await supabase
         .from("event_attendances")
         .select(`
+            feedback_rating,
+            feedback_text,
             event_id,
             events ( id, title, start_time, event_type, points )
         `)
@@ -33,6 +35,8 @@ export default async function ProfilePage() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const attendances = (rawAttendances || []).map((row: any) => ({
         event_id: row.event_id,
+        feedback_rating: row.feedback_rating,
+        feedback_text: row.feedback_text,
         events: Array.isArray(row.events) ? row.events[0] : row.events
     }));
 
