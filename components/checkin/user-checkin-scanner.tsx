@@ -3,19 +3,26 @@
 import { useState } from "react";
 import QRScanner from "./QRScanner";
 import { Camera, AlertCircle } from "lucide-react";
+import { getSaseEventCheckinUrl } from "@/lib/checkin-qr";
 
 export default function UserCheckinScanner() {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleScan = (result: string) => {
-    if (result.includes("/checkin/scan/")) {
-      // It's a valid event QR code, redirect to it
-      window.location.href = result;
-    } else {
-      setError("Invalid QR code. Please scan a valid SASE Event QR.");
-      setScanning(false);
+    const checkinUrl = getSaseEventCheckinUrl(result, window.location.origin);
+    if (checkinUrl) {
+      window.location.href = checkinUrl;
+      return;
     }
+    setError("Invalid QR code. Please scan a valid SASE event QR.");
+    setScanning(false);
+  };
+
+  const handleScannerError = (scannerError: Error) => {
+    console.error("Event QR scanner failed:", scannerError);
+    setError("Camera access failed. Allow camera access, or ask an officer to check you in.");
+    setScanning(false);
   };
 
   return (
@@ -40,7 +47,7 @@ export default function UserCheckinScanner() {
         </button>
       ) : (
         <div className="w-full space-y-4 animate-in fade-in zoom-in-95">
-          <QRScanner onScan={handleScan} />
+          <QRScanner onScan={handleScan} onError={handleScannerError} />
           <button
             onClick={() => setScanning(false)}
             className="w-full p-3 text-center text-sm font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-[#e9eef8] rounded-xl transition-colors border border-border"
