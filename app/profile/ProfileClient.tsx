@@ -50,6 +50,8 @@ type ProfileData = {
 
 type AttendedEvent = {
     event_id: string;
+    feedback_rating: number | null;
+    feedback_text: string | null;
     events: {
         id: string;
         title: string;
@@ -433,27 +435,30 @@ export default function ProfileClient({ initialProfile, checkout, initialAttenda
                                     .map((attendance) => {
                                         const event = attendance.events!;
                                         return (
-                                            <div key={event.id} className="flex items-start gap-4 p-4 rounded-xl border border-border bg-background hover:border-[#89abe3] transition-colors group">
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${getEventTypeColor(event.event_type)}`}>
-                                                            {event.event_type}
-                                                        </span>
+                                            <article key={event.id} className="rounded-xl border border-border bg-background p-4">
+                                                <div className="flex items-start gap-4">
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${getEventTypeColor(event.event_type)}`}>
+                                                                {event.event_type}
+                                                            </span>
+                                                        </div>
+                                                        <h3 className="font-bold text-[#171d52] truncate">{event.title}</h3>
+                                                        <p className="text-xs text-muted-foreground mt-1 font-mono">
+                                                            {new Date(event.start_time).toLocaleDateString("en-US", {
+                                                                month: "short",
+                                                                day: "numeric",
+                                                                year: "numeric",
+                                                            })}
+                                                        </p>
                                                     </div>
-                                                    <h3 className="font-bold text-[#171d52] truncate group-hover:text-[#5579bd] transition-colors">{event.title}</h3>
-                                                    <p className="text-xs text-muted-foreground mt-1 font-mono">
-                                                        {new Date(event.start_time).toLocaleDateString('en-US', {
-                                                            month: 'short',
-                                                            day: 'numeric',
-                                                            year: 'numeric'
-                                                        })}
-                                                    </p>
+                                                    <div className="flex flex-col items-center justify-center min-w-[3rem] p-2 bg-yellow-50 rounded-lg border border-yellow-200">
+                                                        <Award className="w-4 h-4 text-yellow-600 mb-0.5" />
+                                                        <span className="text-xs font-bold text-yellow-700">+{event.points}</span>
+                                                    </div>
                                                 </div>
-                                                <div className="flex flex-col items-center justify-center min-w-[3rem] p-2 bg-yellow-50 rounded-lg border border-yellow-200">
-                                                    <Award className="w-4 h-4 text-yellow-600 mb-0.5" />
-                                                    <span className="text-xs font-bold text-yellow-700">+{event.points}</span>
-                                                </div>
-                                            </div>
+                                                <EventFeedbackForm attendance={attendance} userId={profile.id} />
+                                            </article>
                                         );
                                     })}
                             </div>
@@ -462,5 +467,125 @@ export default function ProfileClient({ initialProfile, checkout, initialAttenda
                 </section>
             </div>
         </main>
+    );
+}
+
+function EventFeedbackForm({
+    attendance,
+    userId,
+}: {
+    attendance: AttendedEvent;
+    userId: string;
+}) {
+    const [rating, setRating] = useState(
+        attendance.feedback_rating === null ? "" : String(attendance.feedback_rating),
+    );
+    const [feedback, setFeedback] = useState(attendance.feedback_text ?? "");
+    const [hasSavedFeedback, setHasSavedFeedback] = useState(attendance.feedback_rating !== null);
+    const [error, setError] = useState("");
+    const [saved, setSaved] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    async function saveFeedback(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setError("");
+        setSaved(false);
+
+        const ratingValue = Number(rating);
+        if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+            setError("Choose a rating from 1 to 5.");
+            return;
+        }
+        if (feedback.length > 2000) {
+            setError("Keep your feedback under 2,000 characters.");
+            return;
+        }
+
+        setSaving(true);
+        try {
+            const {
+                data: { user },
+                error: userError,
+            } = await supabase.auth.getUser();
+            if (userError || !user || user.id !== userId) {
+                setError("Sign in again to submit event feedback.");
+                return;
+            }
+
+            const { data, error: updateError } = await supabase
+                .from("event_attendances")
+                .update({
+                    feedback_rating: ratingValue,
+                    feedback_text: feedback.trim() || null,
+                })
+                .eq("event_id", attendance.event_id)
+                .eq("user_id", user.id)
+                .select("id")
+                .maybeSingle();
+
+            if (updateError) {
+                console.error("Could not save event feedback:", updateError);
+                setError("Your feedback could not be saved. Please try again.");
+                return;
+            }
+            if (!data) {
+                setError("Your check-in could not be found. Refresh your profile and try again.");
+                return;
+            }
+
+            setSaved(true);
+            setHasSavedFeedback(true);
+        } catch (error) {
+            console.error("Could not save event feedback:", error);
+            setError("Your feedback could not be saved. Please try again.");
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form className="mt-4 border-t border-border pt-4" onSubmit={saveFeedback}>
+            <h4 className="text-sm font-bold text-foreground">Event feedback</h4>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Share a rating and optional note to help improve future events.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(9rem,0.35fr)_minmax(0,1fr)]">
+                <label className="space-y-1 text-sm font-semibold" htmlFor={`feedback-rating-${attendance.event_id}`}>
+                    <span>Rating</span>
+                    <select
+                        id={`feedback-rating-${attendance.event_id}`}
+                        className="min-h-11 w-full rounded border border-border bg-background px-3 py-2"
+                        value={rating}
+                        onChange={(event) => setRating(event.target.value)}
+                        required
+                    >
+                        <option value="" disabled>Choose 1–5</option>
+                        {[5, 4, 3, 2, 1].map((value) => (
+                            <option key={value} value={value}>{value} / 5</option>
+                        ))}
+                    </select>
+                </label>
+                <label className="space-y-1 text-sm font-semibold" htmlFor={`feedback-note-${attendance.event_id}`}>
+                    <span>Optional note</span>
+                    <textarea
+                        id={`feedback-note-${attendance.event_id}`}
+                        className="min-h-11 w-full rounded border border-border bg-background px-3 py-2"
+                        value={feedback}
+                        onChange={(event) => setFeedback(event.target.value)}
+                        maxLength={2000}
+                        rows={2}
+                    />
+                </label>
+            </div>
+            {error ? <p className="mt-3 text-sm text-destructive" role="alert">{error}</p> : null}
+            {saved ? <p className="mt-3 text-sm font-semibold text-emerald-700" role="status">Feedback saved.</p> : null}
+            <button
+                className="sase-secondary-button mt-3 min-h-11"
+                type="submit"
+                disabled={saving}
+            >
+                {saving ? "Saving feedback…" : hasSavedFeedback ? "Update feedback" : "Save feedback"}
+            </button>
+        </form>
     );
 }

@@ -3,7 +3,7 @@ import CsvDownloadButton from "@/components/csv-download-button";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { redirect } from "next/navigation";
 
-import { Users, CheckCircle, Trophy, BarChart3, TrendingUp, CalendarDays } from "lucide-react";
+import { Users, CheckCircle, Trophy, BarChart3, TrendingUp, CalendarDays, Star } from "lucide-react";
 import MajorPieChart from "@/components/demographics/major-pie-chart";
 
 export const revalidate = 0; // Don't cache this admin page
@@ -28,9 +28,9 @@ export default async function DemographicsPage() {
     // 2. Fetch data
     // Using an inner join-like select. This fetches all attendances and their related event/profile data.
     const fetchAttendancePage = (offset: number) => supabase.from("event_attendances").select(`
-        id, user_id,
+        id, user_id, event_id, feedback_rating,
         profiles ( first_name, last_name, major, year ),
-        events ( event_type )
+        events ( event_type, title )
     `).order("id").range(offset, offset + 999);
     const firstPage = await fetchAttendancePage(0);
     const attendances = firstPage.data ?? [];
@@ -62,6 +62,7 @@ export default async function DemographicsPage() {
     const eventTypeMap = new Map<string, number>();
     const majorMap = new Map<string, number>();
     const yearMap = new Map<string, number>();
+    const feedbackByEvent = new Map<string, { title: string; count: number; total: number }>();
 
     attendances.forEach(att => {
         const userId = att.user_id;
@@ -89,6 +90,17 @@ export default async function DemographicsPage() {
             const type = eventInfo.event_type;
             eventTypeMap.set(type, (eventTypeMap.get(type) || 0) + 1);
         }
+
+        if (att.event_id && eventInfo?.title && typeof att.feedback_rating === "number") {
+            const feedback = feedbackByEvent.get(att.event_id) ?? {
+                title: eventInfo.title,
+                count: 0,
+                total: 0,
+            };
+            feedback.count += 1;
+            feedback.total += att.feedback_rating;
+            feedbackByEvent.set(att.event_id, feedback);
+        }
     });
 
     const uniqueAttendees = attendeeMap.size;
@@ -105,6 +117,17 @@ export default async function DemographicsPage() {
     const sortedMajors = Array.from(majorMap.entries()).sort((a, b) => b[1] - a[1]);
     const sortedYears = Array.from(yearMap.entries()).sort((a, b) => b[1] - a[1]);
     const sortedEventTypes = Array.from(eventTypeMap.entries()).sort((a, b) => b[1] - a[1]);
+    const sortedFeedback = Array.from(feedbackByEvent.entries())
+        .map(([eventId, feedback]) => ({
+            eventId,
+            ...feedback,
+            average: feedback.total / feedback.count,
+        }))
+        .sort((a, b) => b.average - a.average);
+    const feedbackResponseCount = sortedFeedback.reduce((total, event) => total + event.count, 0);
+    const averageFeedbackRating = feedbackResponseCount > 0
+        ? sortedFeedback.reduce((total, event) => total + event.total, 0) / feedbackResponseCount
+        : null;
 
     const majorChartData = sortedMajors.map(([name, value]) => ({ name, value }));
 
@@ -221,6 +244,45 @@ export default async function DemographicsPage() {
                         </div>
                     </div>
                 </div>
+
+                <section className="bg-card rounded-2xl border border-border shadow-sm p-6">
+                    <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
+                        <div>
+                            <h2 className="text-xl font-bold text-foreground">Event feedback</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Summary ratings submitted by members after check-in.
+                            </p>
+                        </div>
+                        <Star className="size-6 shrink-0 text-[#5579bd]" aria-hidden="true" />
+                    </div>
+                    <div className="mt-5 grid gap-6 md:grid-cols-[minmax(12rem,0.6fr)_minmax(0,1.4fr)]">
+                        <div className="border border-border bg-background p-5">
+                            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Overall average</p>
+                            <p className="mt-2 text-3xl font-black text-foreground">
+                                {averageFeedbackRating === null ? "No ratings" : `${averageFeedbackRating.toFixed(1)} / 5`}
+                            </p>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {feedbackResponseCount} response{feedbackResponseCount === 1 ? "" : "s"}
+                            </p>
+                        </div>
+                        {sortedFeedback.length === 0 ? (
+                            <p className="self-center text-sm text-muted-foreground">
+                                Member ratings will appear here after they submit feedback from their profile.
+                            </p>
+                        ) : (
+                            <ul className="divide-y divide-border">
+                                {sortedFeedback.map((event) => (
+                                    <li key={event.eventId} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                        <span className="font-semibold text-foreground">{event.title}</span>
+                                        <span className="text-sm font-bold text-[#5579bd]">
+                                            {event.average.toFixed(1)} / 5 · {event.count} response{event.count === 1 ? "" : "s"}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </section>
 
                 {/* Demographics */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-12">
