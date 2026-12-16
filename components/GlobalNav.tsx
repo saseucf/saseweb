@@ -90,6 +90,7 @@ export default function GlobalNav() {
       return (
         <>
           <NavItem href="/" active={pathname === "/"}>Home</NavItem>
+          <NavItem href="/admin" active={pathname === "/admin"}>Overview</NavItem>
           <NavItem href="/admin/users" active={!!pathname?.includes('/admin/users')}>Manage Users</NavItem>
           <NavItem href="/admin/logs" active={!!pathname?.includes('/admin/logs')}>Master Logs</NavItem>
           <NavItem href="/admin/events" active={!!pathname?.includes('/admin/events')}>Manage Events</NavItem>
