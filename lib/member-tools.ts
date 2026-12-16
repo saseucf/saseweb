@@ -13,6 +13,10 @@ export function parseMemberInput(value: unknown) {
   return { firstName, lastName, email };
 }
 
+export function memberEmailLookupPattern(email: string) {
+  return email.replace(/[\\%_]/g, "\\$&");
+}
+
 export function csvCell(value: unknown) {
   let text = value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
   // Prevent spreadsheet software from evaluating member-supplied formulae.
