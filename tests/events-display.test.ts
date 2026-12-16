@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { eventDateKey, eventDescription, eventOccursOn, eventStatus, eventTimingLabel, formatEventRange, googleCalendarUrl, icsDataUrl, type PublicEvent } from "../components/events/event-display";
+import { normalizeEventType } from "../lib/event-type-colors";
+
+test("all workshop subcategories normalize to Workshop", () => {
+    assert.equal(normalizeEventType("Workshop - Pre-Health"), "Workshop");
+    assert.equal(normalizeEventType("Workshop - Pro-Dev"), "Workshop");
+    assert.equal(normalizeEventType("Workshop - Tech"), "Workshop");
+    assert.equal(normalizeEventType("Social"), "Social");
+});
 
 const event: PublicEvent = {
     id: "calendar-regression", title: "Workshop, Q&A; together", description: "First line\nSecond line\n\n===EXTERNAL_URL===https://example.org/register",
