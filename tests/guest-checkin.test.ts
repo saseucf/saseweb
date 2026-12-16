@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { guestCheckinIsOpen, registerGuestAttendance } from "../lib/guest-checkin-core";
+import { memberEmailLookupPattern } from "../lib/member-tools";
 
 const input = { firstName: "Ana", lastName: "Lee", email: "ana@example.com" };
 test("guest check-in has no date window; only missing and cancelled events are blocked", () => {
@@ -39,4 +40,19 @@ test("provisioning failure never creates attendance", async () => {
     attend: async () => { attended = true; return { error: null }; },
   }), /provider unavailable/);
   assert.equal(attended, false);
+});
+
+test("existing members can use guest check-in without account creation messaging", async () => {
+  let attendedProfile = "";
+  const result = await registerGuestAttendance(input, {
+    onboard: async () => ({ id: "existing-member", created: false, emailSent: false }),
+    attend: async id => { attendedProfile = id; return { error: null }; },
+  });
+  assert.equal(attendedProfile, "existing-member");
+  assert.match(result.message, /checked in/);
+  assert.equal(result.emailWarning, null);
+});
+
+test("case-insensitive email lookup treats pattern characters literally", () => {
+  assert.equal(memberEmailLookupPattern("member_%@Example.org"), "member\\_\\%@Example.org");
 });

@@ -1,12 +1,12 @@
 import "server-only";
 import { createAdminSupabase } from "@/lib/supabase-server";
-import { parseMemberInput } from "@/lib/member-tools";
+import { memberEmailLookupPattern, parseMemberInput } from "@/lib/member-tools";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 
 export async function onboardMember(input: ReturnType<typeof parseMemberInput>, origin: string) {
   const admin = createAdminSupabase();
-  const { data: existing, error: lookupError } = await admin.from("profiles").select("id").eq("email", input.email).maybeSingle();
+  const { data: existing, error: lookupError } = await admin.from("profiles").select("id").ilike("email", memberEmailLookupPattern(input.email)).maybeSingle();
   if (lookupError) throw new Error("Unable to look up membership. Please try again.");
   if (existing) return { id: existing.id as string, created: false, emailSent: false };
 
@@ -17,7 +17,7 @@ export async function onboardMember(input: ReturnType<typeof parseMemberInput>, 
   });
   if (error || !data.user || !data.properties?.action_link) {
     // A simultaneous request may already have created this member.
-    const { data: concurrent } = await admin.from("profiles").select("id").eq("email", input.email).maybeSingle();
+    const { data: concurrent } = await admin.from("profiles").select("id").ilike("email", memberEmailLookupPattern(input.email)).maybeSingle();
     if (concurrent) return { id: concurrent.id as string, created: false, emailSent: false };
     throw new Error("Unable to create membership. If you already have an account, please sign in.");
   }

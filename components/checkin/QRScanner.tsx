@@ -15,7 +15,7 @@ export default function QRScanner({ onScan, onError }: QRScannerProps) {
             }
         }}
         onError={(error) => {
-          if (onError) onError(error as unknown as Error);
+          if (onError) onError(error instanceof Error ? error : new Error("Camera scanning failed."));
           else console.error(error);
         }}
         components={{
